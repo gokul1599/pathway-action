@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Pathway is currently preparing its initial public release (`v0.1.0`).
+The following releases of Pathway Repository Intelligence are supported:
 
 | Version | Supported |
 | --- | --- |

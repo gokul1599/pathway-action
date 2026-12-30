@@ -4,7 +4,7 @@
 
 A read-only GitHub Action that inspects repositories, summarizes structure and dependencies, checks onboarding documentation, generates a deterministic beginner roadmap, and writes an explainable readiness report to the GitHub Step Summary.
 
-> **Reference status:** This repository (`gokul1599/pathway-action`) is the proposed standalone distribution repository built from the canonical source at [gokul1599/pathway](https://github.com/gokul1599/pathway). Until `gokul1599/pathway-action` is created and tagged, `uses: gokul1599/pathway-action@v0.1.0` is a proposed reference. The existing published release remains available at `gokul1599/pathway@v0.1.0`.
+> **Official standalone distribution:** `gokul1599/pathway-action` is the official standalone GitHub Action distribution repository built from the canonical source project at [gokul1599/pathway](https://github.com/gokul1599/pathway). Release **`v0.1.0`** is available at `gokul1599/pathway-action@v0.1.0`. The original source release remains available at `gokul1599/pathway@v0.1.0`.
 
 ## Key Capabilities
 
@@ -44,7 +44,7 @@ jobs:
 
       - name: Run Pathway Repository Intelligence
         id: pathway
-        uses: gokul1599/pathway-action@v0.1.0 # Proposed standalone Action ref
+        uses: gokul1599/pathway-action@v0.1.0
         with:
           scan-path: '.'
           fail-on: 'never'

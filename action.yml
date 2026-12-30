@@ -1,0 +1,36 @@
+name: 'Pathway Repository Intelligence'
+description: 'Read-only repository intelligence, developer onboarding guidance and explainable readiness reports for GitHub repositories.'
+author: 'Pathway Contributors'
+branding:
+  icon: 'compass'
+  color: 'blue'
+
+inputs:
+  scan-path:
+    description: 'Repository directory or subdirectory to scan (relative to GITHUB_WORKSPACE).'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Failure policy: never, warning, error, or readiness-score.'
+    required: false
+    default: 'never'
+  min-readiness-score:
+    description: 'Minimum readiness score (integer 0-100) required when fail-on is set to readiness-score.'
+    required: false
+    default: '60'
+  write-summary:
+    description: 'Whether to write a Markdown onboarding report to the GitHub Step Summary.'
+    required: false
+    default: 'true'
+
+outputs:
+  readiness-score:
+    description: 'Onboarding readiness score from 0 to 100.'
+  findings-count:
+    description: 'Total number of findings emitted by Pathway analyzers.'
+  report-path:
+    description: 'Path to the generated JSON ScanReport stored in the runner temporary directory.'
+
+runs:
+  using: 'node24'
+  main: 'action-dist/index.js'

@@ -1622,7 +1622,13 @@ function parseCargoToml(text) {
       addRecordKeys(targetEntry["build-dependencies"], devDeps);
     }
   }
-  return { deps, devDeps };
+  const workspaceTable = isRecord(parsed["workspace"]) ? parsed["workspace"] : void 0;
+  const isWorkspace = workspaceTable !== void 0;
+  const hasRootPackage = isRecord(parsed["package"]);
+  const hasWorkspacePackage = workspaceTable !== void 0 && isRecord(workspaceTable["package"]);
+  const rawMembers = workspaceTable?.["members"];
+  const memberPatterns = Array.isArray(rawMembers) ? rawMembers.filter((m) => typeof m === "string" && m.trim().length > 0) : [];
+  return { deps, devDeps, isWorkspace, hasRootPackage, hasWorkspacePackage, memberPatterns };
 }
 function parseGoMod(text) {
   const deps = [];
@@ -1821,12 +1827,32 @@ var dependenciesAnalyzer = {
         });
       }
     }
+    let cargoWorkspace;
     const cargoPath = rootFilesByLower.get("cargo.toml");
     if (cargoPath !== void 0) {
       detectedManagers.add("Cargo");
       try {
         const text = await readContextText(context, cargoPath);
-        const { deps, devDeps } = parseCargoToml(text);
+        const {
+          deps,
+          devDeps,
+          isWorkspace,
+          hasRootPackage,
+          hasWorkspacePackage,
+          memberPatterns
+        } = parseCargoToml(text);
+        if (isWorkspace) {
+          const discoveredMemberManifestCount = context.entries.filter(
+            (e) => e.type === "file" && e.depth > 1 && e.name.toLowerCase() === "cargo.toml"
+          ).length;
+          cargoWorkspace = {
+            isWorkspace: true,
+            hasRootPackage,
+            hasWorkspacePackage,
+            memberPatterns,
+            discoveredMemberManifestCount
+          };
+        }
         const cappedDeps = capNames(deps);
         const cappedDev = capNames(devDeps);
         parsedManifests.push({
@@ -1907,6 +1933,7 @@ var dependenciesAnalyzer = {
       ambiguousJsPackageManagers,
       ...ambiguousPythonPackageManagers ? { ambiguousPythonPackageManagers: true } : {},
       ...metadataStandards.size > 0 ? { metadataStandards: [...metadataStandards].sort((a, b) => a.localeCompare(b)) } : {},
+      ...cargoWorkspace !== void 0 ? { workspace: cargoWorkspace } : {},
       parsedManifests
     };
     return {
@@ -2037,6 +2064,32 @@ var docsAnalyzer = {
 
 // src/analyzers/languages.ts
 import path4 from "node:path";
+var NON_SOURCE_DIR_SEGMENTS = /* @__PURE__ */ new Set([
+  "tests",
+  "test",
+  "__tests__",
+  "__fixtures__",
+  "fixtures",
+  "fixture",
+  "playground",
+  "playgrounds",
+  "examples",
+  "example",
+  "docs",
+  "doc",
+  "e2e",
+  "bench",
+  "benchmarks",
+  "generated",
+  "dist",
+  "build",
+  "vendor",
+  "node_modules"
+]);
+function isNonSourceRelativePath(relativePath) {
+  const segments = relativePath.toLowerCase().split("/").slice(0, -1);
+  return segments.some((seg) => NON_SOURCE_DIR_SEGMENTS.has(seg));
+}
 var EXTENSION_LANGUAGE_MAP = {
   ".js": "JavaScript",
   ".mjs": "JavaScript",
@@ -2194,8 +2247,10 @@ var languagesAnalyzer = {
   name: "Language and Framework Analyzer",
   async analyze(context) {
     const counts = /* @__PURE__ */ new Map();
+    const sourceCounts = /* @__PURE__ */ new Map();
     const buildSystemIndicators = /* @__PURE__ */ new Set();
     let totalRecognizedFiles = 0;
+    let totalSourceFiles = 0;
     for (const entry of context.entries) {
       if (entry.type !== "file") {
         continue;
@@ -2210,12 +2265,23 @@ var languagesAnalyzer = {
       }
       counts.set(language, (counts.get(language) ?? 0) + 1);
       totalRecognizedFiles += 1;
+      if (!isNonSourceRelativePath(entry.relativePath)) {
+        sourceCounts.set(language, (sourceCounts.get(language) ?? 0) + 1);
+        totalSourceFiles += 1;
+      }
     }
     const languages = [...counts.entries()].sort((a, b) => b[1] !== a[1] ? b[1] - a[1] : a[0].localeCompare(b[0])).map(([language, fileCount]) => ({
       language,
       fileCount,
       percentage: totalRecognizedFiles > 0 ? Math.round(fileCount / totalRecognizedFiles * 1e3) / 10 : 0
     }));
+    const useSourceCounts = totalSourceFiles >= 3 && totalRecognizedFiles > 0 && totalSourceFiles / totalRecognizedFiles >= 0.1;
+    const rankedSource = [...sourceCounts.entries()].sort(
+      (a, b) => b[1] !== a[1] ? b[1] - a[1] : a[0].localeCompare(b[0])
+    );
+    const primaryLanguage = useSourceCounts ? rankedSource[0]?.[0] : languages[0]?.language;
+    const primaryLanguageBasis = primaryLanguage !== void 0 ? useSourceCounts ? "source-directories" : "all-files-fallback" : void 0;
+    const primaryLanguageNote = primaryLanguage !== void 0 ? useSourceCounts ? primaryLanguage !== languages[0]?.language ? `Primary language "${primaryLanguage}" derived from ${totalSourceFiles} source file(s), excluding test/fixture/playground/docs directories (raw file count is led by "${languages[0]?.language}").` : `Primary language "${primaryLanguage}" derived from ${totalSourceFiles} source file(s) outside test/fixture/playground/docs directories.` : `Primary language "${primaryLanguage}" derived from all ${totalRecognizedFiles} recognized file(s) (insufficient non-fixture source files for weighted classification).` : void 0;
     const frameworks = [];
     const seenFrameworks = /* @__PURE__ */ new Set();
     const addFramework = (indicator) => {
@@ -2281,6 +2347,9 @@ var languagesAnalyzer = {
     const summary = {
       languages,
       totalRecognizedFiles,
+      ...primaryLanguage !== void 0 ? { primaryLanguage } : {},
+      ...primaryLanguageBasis !== void 0 ? { primaryLanguageBasis } : {},
+      ...primaryLanguageNote !== void 0 ? { primaryLanguageNote } : {},
       frameworks,
       buildSystemIndicators: [...buildSystemIndicators].sort((a, b) => a.localeCompare(b)),
       disclaimer: "Framework detections are static indicators from allowlisted metadata files, not guaranteed proof of runtime usage."
@@ -2603,12 +2672,15 @@ function buildReadiness(input) {
   }
   const totalScore = dimensions.reduce((sum, d) => sum + d.score, 0);
   const totalMax = dimensions.reduce((sum, d) => sum + d.maxScore, 0);
+  const workspace = input.dependencies?.workspace;
+  const workspaceContext = workspace?.isWorkspace === true ? `Workspace root detected (${workspace.discoveredMemberManifestCount} nested member manifest(s) discovered in scanned tree; member glob patterns are not expanded). Score reflects root-level onboarding evidence only and does not evaluate member-level documentation or code quality.` : void 0;
   return {
     score: totalScore,
     maxScore: totalMax,
     rubricVersion: "1.0.0",
     dimensions,
-    disclaimer: "Readiness scores summarize static documentation and evidence signals. A high score does not guarantee that setup commands will execute successfully."
+    disclaimer: "Readiness scores summarize static documentation and evidence signals. A high score does not guarantee that setup commands will execute successfully.",
+    ...workspaceContext !== void 0 ? { workspaceContext } : {}
   };
 }
 var onboardingAnalyzer = {
@@ -2632,6 +2704,7 @@ var onboardingAnalyzer = {
         contribution
       }),
       readiness: buildReadiness({
+        dependencies,
         docs,
         readme,
         setup,
@@ -3851,6 +3924,9 @@ function formatStepSummary(report, version) {
   } else {
     lines.push("- None detected");
   }
+  if (languages !== void 0 && languages.primaryLanguageNote !== void 0) {
+    lines.push(`- **Primary language:** ${escapeMarkdown(languages.primaryLanguageNote)}`);
+  }
   if (languages !== void 0 && languages.frameworks.length > 0) {
     lines.push(
       `- **Framework indicators:** ${safeList(languages.frameworks.map((f) => `${f.name} (${f.source})`))}`
@@ -3940,6 +4016,9 @@ function formatStepSummary(report, version) {
     }
     lines.push("");
     lines.push(`> ${escapeMarkdown(readiness.disclaimer)}`);
+    if (readiness.workspaceContext !== void 0) {
+      lines.push(`> **Workspace context:** ${escapeMarkdown(readiness.workspaceContext)}`);
+    }
   }
   lines.push("");
   lines.push("### Important Recommendations");

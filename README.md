@@ -9,7 +9,7 @@
 
 **Pathway Repository Intelligence** is a read-only GitHub Action that analyzes repository structure, languages, dependencies, documentation health, and setup expectations to produce a structured **GitHub Step Summary**, a deterministic beginner onboarding roadmap, and an explainable 100-point readiness score — without executing any code from your repository.
 
-> **Repository distinction:** This repository (`gokul1599/pathway-action`) is the **official standalone GitHub Action distribution** (latest release: **`v0.1.1`**). The canonical source project (scanner core, CLI, and Next.js web dashboard) lives at [gokul1599/pathway](https://github.com/gokul1599/pathway) (source release: `v0.1.0`).
+> **Repository distinction:** This repository (`gokul1599/pathway-action`) is the **official standalone GitHub Action distribution** (latest release: **`v0.1.2`**). The canonical source project (scanner core, CLI, and Next.js web dashboard) lives at [gokul1599/pathway](https://github.com/gokul1599/pathway) (source release: `v0.1.0`).
 
 [Quick Start](#installation--quick-start) · [Inputs & Outputs](#inputs--outputs) · [Failure Policies](#failure-policy-examples) · [Security](#security--permissions) · [Supported Technologies](#supported-technology-detection) · [Support](#issue-reporting--support)
 
@@ -23,7 +23,7 @@ Developers entering unfamiliar open-source repositories often struggle with uncl
 
 - **Repository structure analysis:** Top-level folders and files, entry counts, max depth, and layout patterns (`src-layout`, `app-directory`, `tests-directory`, `github-actions-ci`, etc.).
 - **Language & framework indicators:** 16+ file extensions plus static framework indicators (React, Next.js, Vue, Angular, Express, FastAPI, Django, Flask). `Makefile` is tracked separately as a build-system indicator.
-- **Dependency & package manager detection:** npm, pnpm, Yarn, Bun, pip, Poetry, Cargo, and Go modules, including conflicting lockfile ambiguity warnings.
+- **Dependency & package manager detection:** npm, pnpm, Yarn, Bun, pip, Poetry, uv (`uv.lock` / `[tool.uv]`), Cargo, and Go modules, plus independent `PEP 621` metadata-standard recognition and conflicting lockfile/tool ambiguity warnings.
 - **Documentation & README static verification:** Checks presence of `README`, `LICENSE`, `CONTRIBUTING`, `CODE_OF_CONDUCT`, `SECURITY`, CI workflows, tests, and `.env.example`, and statically verifies README commands and local links against repository evidence.
 - **Setup intelligence & beginner roadmap:** Evidence-backed install/dev/build/test hints and deterministic exploration steps.
 - **Explainable 100-point readiness rubric (`v1.0.0`):** Point-by-point awards and deductions across six transparent dimensions.
@@ -39,7 +39,7 @@ Developers entering unfamiliar open-source repositories often struggle with uncl
 
 ## Installation & Quick Start
 
-Create `.github/workflows/pathway.yml` in your repository using the latest published Action release **`gokul1599/pathway-action@v0.1.1`**:
+Create `.github/workflows/pathway.yml` in your repository using the latest published Action release **`gokul1599/pathway-action@v0.1.2`**:
 
 ```yaml
 name: Pathway Onboarding Check
@@ -63,7 +63,7 @@ jobs:
 
       - name: Run Pathway Repository Intelligence
         id: pathway
-        uses: gokul1599/pathway-action@v0.1.1
+        uses: gokul1599/pathway-action@v0.1.2
         with:
           scan-path: '.'
           fail-on: 'never'
@@ -147,13 +147,13 @@ See [SECURITY.md](SECURITY.md) for responsible disclosure instructions.
 ## Static-Analysis Limitations
 
 - Readiness scores and `verified` checks reflect static repository evidence only — Pathway does **not** prove commands build or pass at runtime.
-- `pyproject.toml` and `Cargo.toml` use lightweight section-based parsing rather than a full TOML spec engine.
+- `pyproject.toml` is parsed with **`smol-toml@1.9.1`** (TOML 1.0 compliant); malformed TOML emits a controlled warning without leaking raw source lines, private index URLs, or credentials. `PEP 621` (`[project]`) is recognized as a metadata standard independently of the package manager (`uv`, `Poetry`, or `pip`).
+- `Cargo.toml` uses lightweight section-based parsing rather than a full TOML spec engine.
 - Framework detections are derived from metadata dependencies, not AST or runtime execution.
 
 ## Supported Technology Detection
 
-- **Tested end-to-end (extensions + manifests/lockfiles + setup hints):** JavaScript, TypeScript, React, Next.js, Express, Python (`pip` / `Poetry`, FastAPI), Rust (`Cargo`), Go (`go.mod`).
-- **Indicator mapping present (limited fixture coverage):** Vue, Angular, Django, Flask.
+- **Tested end-to-end (extensions + manifests/lockfiles + setup hints):** JavaScript, TypeScript, React, Next.js, Express, Vue, Angular, Python (`pip`, `Poetry`, `uv`/`uv.lock`, `PEP 621` via `smol-toml@1.9.1`; verified live on FastAPI, Flask, Poetry, and Requests; Django & Flask fixture-tested), Rust (`Cargo`), Go (`go.mod`).
 - **Extension / existence detection only (no manifest parser):** Java, C, C++, C#, PHP, Ruby, Swift, Kotlin, HTML, CSS, Shell.
 
 ## Contributing

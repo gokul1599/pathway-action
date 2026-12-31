@@ -1588,33 +1588,38 @@ function parsePyprojectToml(text) {
   }
   return { deps, devDeps, isPoetry, isUv, isPep621 };
 }
+function addRecordKeys(source, target) {
+  if (!isRecord(source)) {
+    return;
+  }
+  for (const key of Object.keys(source)) {
+    if (key.length > 0) {
+      target.push(key);
+    }
+  }
+}
 function parseCargoToml(text) {
+  let parsed;
+  try {
+    const raw = parse(text);
+    parsed = isRecord(raw) ? raw : {};
+  } catch {
+    throw new InvalidMetadataFileError("Invalid TOML syntax in Cargo.toml.");
+  }
   const deps = [];
   const devDeps = [];
-  let currentSection = "";
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (line.length === 0 || line.startsWith("#")) {
-      continue;
-    }
-    const sectionMatch = /^\[([^\]]+)\]$/.exec(line);
-    if (sectionMatch?.[1] !== void 0) {
-      currentSection = sectionMatch[1].trim().toLowerCase();
-      continue;
-    }
-    if (line.startsWith("[")) {
-      throw new InvalidMetadataFileError("Malformed section header in Cargo.toml.");
-    }
-    if (currentSection === "dependencies") {
-      const keyMatch = /^([A-Za-z0-9_-]+)\s*=/.exec(line);
-      if (keyMatch?.[1] !== void 0) {
-        deps.push(keyMatch[1]);
+  addRecordKeys(parsed["dependencies"], deps);
+  addRecordKeys(parsed["dev-dependencies"], devDeps);
+  addRecordKeys(parsed["build-dependencies"], devDeps);
+  const targets = parsed["target"];
+  if (isRecord(targets)) {
+    for (const targetEntry of Object.values(targets)) {
+      if (!isRecord(targetEntry)) {
+        continue;
       }
-    } else if (currentSection === "dev-dependencies" || currentSection === "build-dependencies") {
-      const keyMatch = /^([A-Za-z0-9_-]+)\s*=/.exec(line);
-      if (keyMatch?.[1] !== void 0) {
-        devDeps.push(keyMatch[1]);
-      }
+      addRecordKeys(targetEntry["dependencies"], deps);
+      addRecordKeys(targetEntry["dev-dependencies"], devDeps);
+      addRecordKeys(targetEntry["build-dependencies"], devDeps);
     }
   }
   return { deps, devDeps };
@@ -1799,7 +1804,7 @@ var dependenciesAnalyzer = {
         parsedManifests.push({
           path: pyprojectPath,
           ecosystem: "python",
-          parseMode: "basic-toml-sections",
+          parseMode: "toml",
           dependencyCount: new Set(deps).size,
           devDependencyCount: new Set(devDeps).size,
           dependencies: cappedDeps.list,
@@ -1811,7 +1816,7 @@ var dependenciesAnalyzer = {
           id: "deps-pyproject-toml-parse-error",
           manifestPath: pyprojectPath,
           ecosystem: "python",
-          parseMode: "basic-toml-sections",
+          parseMode: "toml",
           error
         });
       }
@@ -1827,7 +1832,7 @@ var dependenciesAnalyzer = {
         parsedManifests.push({
           path: cargoPath,
           ecosystem: "rust",
-          parseMode: "basic-toml-sections",
+          parseMode: "toml",
           dependencyCount: new Set(deps).size,
           devDependencyCount: new Set(devDeps).size,
           dependencies: cappedDeps.list,
@@ -1839,7 +1844,7 @@ var dependenciesAnalyzer = {
           id: "deps-cargo-toml-parse-error",
           manifestPath: cargoPath,
           ecosystem: "rust",
-          parseMode: "basic-toml-sections",
+          parseMode: "toml",
           error
         });
       }

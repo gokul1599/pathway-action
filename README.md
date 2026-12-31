@@ -9,7 +9,7 @@
 
 **Pathway Repository Intelligence** is a read-only GitHub Action that analyzes repository structure, languages, dependencies, documentation health, and setup expectations to produce a structured **GitHub Step Summary**, a deterministic beginner onboarding roadmap, and an explainable 100-point readiness score — without executing any code from your repository.
 
-> **Repository distinction:** This repository (`gokul1599/pathway-action`) is the **official standalone GitHub Action distribution** (latest release: **`v0.1.3`**). The canonical source project (scanner core, CLI, and Next.js web dashboard) lives at [gokul1599/pathway](https://github.com/gokul1599/pathway) (source release: `v0.1.0`).
+> **Repository distinction:** This repository (`gokul1599/pathway-action`) is the **official standalone GitHub Action distribution** (latest release: **`v0.1.4`**). The canonical source project (scanner core, CLI, and Next.js web dashboard) lives at [gokul1599/pathway](https://github.com/gokul1599/pathway) (source release: `v0.1.0`).
 
 [Quick Start](#installation--quick-start) · [Inputs & Outputs](#inputs--outputs) · [Failure Policies](#failure-policy-examples) · [Security](#security--permissions) · [Supported Technologies](#supported-technology-detection) · [Support](#issue-reporting--support)
 
@@ -39,7 +39,7 @@ Developers entering unfamiliar open-source repositories often struggle with uncl
 
 ## Installation & Quick Start
 
-Create `.github/workflows/pathway.yml` in your repository using the latest published Action release **`gokul1599/pathway-action@v0.1.3`**:
+Create `.github/workflows/pathway.yml` in your repository using the latest published Action release **`gokul1599/pathway-action@v0.1.4`**:
 
 ```yaml
 name: Pathway Onboarding Check
@@ -63,7 +63,7 @@ jobs:
 
       - name: Run Pathway Repository Intelligence
         id: pathway
-        uses: gokul1599/pathway-action@v0.1.3
+        uses: gokul1599/pathway-action@v0.1.4
         with:
           scan-path: '.'
           fail-on: 'never'
